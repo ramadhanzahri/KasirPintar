@@ -51,8 +51,14 @@ class Users extends BaseController
             return $this->response->setJSON(['status' => 'error', 'message' => 'User not found'], 404);
         }
 
+        $currentId = session()->get('id');
+
+        if ($currentId == 1) {
+            return $this->response->setJSON($user);
+        }
+
         if (($user['role'] ?? '') !== 'kasir') {
-            return $this->response->setJSON(['status' => 'error', 'message' => 'Superadmin tidak dapat diedit'], 403);
+            return $this->response->setJSON(['status' => 'error', 'message' => 'Tidak dapat mengedit akun superadmin lain.'], 403);
         }
 
         return $this->response->setJSON($user);
@@ -67,10 +73,16 @@ class Users extends BaseController
             return redirect()->to(base_url('admin/users'))->with('error', 'User tidak ditemukan.');
         }
 
-        if (($user['role'] ?? '') !== 'kasir') {
-            return redirect()->to(base_url('admin/users'))->with('error', 'Akun superadmin tidak dapat diubah.');
+        $currentId = session()->get('id');
+
+        if ($currentId != 1 && ($user['role'] ?? '') !== 'kasir') {
+            return redirect()->to(base_url('admin/users'))->with('error', 'Anda tidak memiliki izin untuk mengubah akun superadmin lain.');
         }
-        
+
+        if ($currentId != 1 && $this->request->getPost('role') !== 'kasir') {
+            return redirect()->to(base_url('admin/users'))->with('error', 'Anda hanya dapat mengatur role kasir.');
+        }
+
         $password = $this->request->getPost('password');
         
         $data = [
@@ -105,6 +117,10 @@ class Users extends BaseController
             return redirect()->to(base_url('admin/users'))->with('error', 'User tidak ditemukan.');
         }
 
+        if (session()->get('id') != 1 && ($user['role'] ?? '') === 'superadmin') {
+            return redirect()->to(base_url('admin/users'))->with('error', 'Tidak dapat menghapus akun superadmin lain.');
+        }
+
         $db->table('tb_user')->where('id', $id)->delete();
         
         return redirect()->to(base_url('admin/users'))->with('success', 'Akun berhasil dihapus.');
@@ -125,6 +141,10 @@ class Users extends BaseController
 
         if (! $user) {
             return redirect()->to(base_url('admin/users'))->with('error', 'User tidak ditemukan.');
+        }
+
+        if (session()->get('id') != 1 && ($user['role'] ?? '') === 'superadmin') {
+            return redirect()->to(base_url('admin/users'))->with('error', 'Tidak dapat mengubah status akun superadmin lain.');
         }
 
         $newStatus = ($user['is_active'] == 1) ? 0 : 1;

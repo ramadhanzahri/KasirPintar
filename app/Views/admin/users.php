@@ -154,7 +154,8 @@
 
                                 <td class="px-5 py-4 text-center whitespace-nowrap">
                                     <div class="flex items-center justify-center gap-2">
-                                        <?php if (($u['role'] ?? '') === 'kasir'): ?>
+                                        <?php $canEdit = (session()->get('id') == 1) || (($u['role'] ?? '') === 'kasir'); ?>
+                                        <?php if ($canEdit): ?>
                                             <button type="button"
                                                     onclick="editUser('<?= base_url('admin/users/edit/' . $u['id']) ?>', '<?= base_url('admin/users/update/' . $u['id']) ?>')"
                                                     class="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-400/20 text-sky-300 hover:bg-sky-500 hover:text-white transition inline-flex items-center justify-center"
@@ -167,11 +168,13 @@
                                             </span>
                                         <?php endif; ?>
 
+                                        <?php $isSuperadminTarget = (($u['role'] ?? '') === 'superadmin'); ?>
+                                        <?php $lockSuperadmin = ($isSuperadminTarget && session()->get('id') != 1); ?>
                                         <button type="button"
                                                 onclick="confirmToggleUser('<?= base_url('admin/users/toggle/' . $u['id']) ?>', <?= esc($u['id']) ?>, <?= esc($u['is_active']) ?>)"
                                                 class="w-9 h-9 rounded-xl transition inline-flex items-center justify-center <?= (($u['is_active'] ?? 1) == 1) ? 'bg-amber-500/10 border border-amber-400/20 text-amber-300 hover:bg-amber-500 hover:text-white' : 'bg-emerald-500/10 border border-emerald-400/20 text-emerald-300 hover:bg-emerald-500 hover:text-white' ?> disabled:opacity-40 disabled:cursor-not-allowed"
                                                 title="<?= (($u['is_active'] ?? 1) == 1) ? 'Nonaktifkan akun' : 'Aktifkan akun' ?>"
-                                                <?= (session()->get('id') == ($u['id'] ?? null) || ($u['id'] == 1)) ? 'disabled' : '' ?>>
+                                                <?= (session()->get('id') == ($u['id'] ?? null) || ($u['id'] == 1) || $lockSuperadmin) ? 'disabled' : '' ?>>
                                             <?php if (($u['is_active'] ?? 1) == 1): ?>
                                                 <i class="fa-solid fa-toggle-on text-lg"></i>
                                             <?php else: ?>
@@ -182,7 +185,7 @@
                                         <button type="button"
                                                 onclick="confirmDeleteUser('<?= base_url('admin/users/delete/' . $u['id']) ?>', '<?= esc($u['nama_lengkap'] ?? '-', 'js') ?>')"
                                                 class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-400/20 text-rose-300 hover:bg-rose-500 hover:text-white transition inline-flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-                                                <?= (session()->get('id') == ($u['id'] ?? null) || ($u['id'] == 1)) ? 'disabled' : '' ?>>
+                                                <?= (session()->get('id') == ($u['id'] ?? null) || ($u['id'] == 1) || $lockSuperadmin) ? 'disabled' : '' ?>>
                                             <i class="fa-solid fa-trash-can text-xs"></i>
                                         </button>
                                     </div>
@@ -195,82 +198,6 @@
                 </div>
     </div>
 
-    <div id="modalEditUser" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-        <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" data-close-modal-edit></div>
-
-        <div class="relative w-full max-w-lg rounded-[1.7rem] border border-white/10 bg-slate-900/95 backdrop-blur shadow-soft overflow-hidden">
-            <div class="p-5 lg:p-6 border-b border-white/10 flex items-start justify-between gap-4">
-                <div>
-                    <h2 class="text-lg font-extrabold text-white">Edit Akun</h2>
-                    <p class="text-xs text-slate-500 mt-1">Ubah informasi akun.</p>
-                </div>
-                <button type="button" data-close-modal-edit class="w-9 h-9 rounded-xl bg-white/[.04] border border-white/10 text-slate-400 hover:text-white transition inline-flex items-center justify-center">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <form id="formEditUser" action="" method="post" class="p-5 lg:p-6 space-y-4">
-                <?= csrf_field() ?>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">
-                        Nama Lengkap
-                    </label>
-                    <input type="text"
-                           id="edit_nama_lengkap"
-                           name="nama_lengkap"
-                           required
-                           class="w-full rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-400">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">
-                        Username
-                    </label>
-                    <input type="text"
-                           id="edit_username"
-                           name="username"
-                           required
-                           class="w-full rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-400">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">
-                        Password (Kosongkan jika tidak ingin diubah)
-                    </label>
-                    <input type="password"
-                           name="password"
-                           minlength="6"
-                           placeholder="Minimal 6 karakter"
-                           class="w-full rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-400">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-[0.16em] mb-2">
-                        Role Akses
-                    </label>
-                    <select id="edit_role"
-                            name="role"
-                            required
-                            class="w-full rounded-2xl bg-slate-950/60 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-400">
-                        <option class="bg-slate-950 text-white" value="kasir">Kasir</option>
-                        <option class="bg-slate-950 text-white" value="superadmin">Superadmin</option>
-                    </select>
-                </div>
-
-                <div class="flex items-center gap-3 pt-2">
-                    <button type="button" data-close-modal-edit class="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-white/[.04] hover:bg-white/[.08] border border-white/10 px-5 py-3 text-sm font-bold text-slate-300 transition">
-                        Batal
-                    </button>
-                    <button type="submit"
-                            class="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-purple-600 px-5 py-3 text-sm font-bold text-white shadow-glow hover:opacity-95 transition">
-                        <i class="fa-solid fa-floppy-disk"></i>
-                        Simpan Perubahan
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
     <div id="modalEditUser" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
         <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" data-close-modal-edit></div>
 
